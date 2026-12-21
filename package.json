@@ -1,0 +1,29 @@
+{
+  "name": "agy-copilot-bridge",
+  "version": "1.0.0",
+  "description": "Local MCP bridge enabling Antigravity (AGY) to orchestrate GitHub Copilot CLI across Git repositories on Windows.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "agy-copilot-bridge": "./dist/src/server.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/src/server.js",
+    "test:unit": "node --test dist/tests/security.test.js dist/tests/git-workspace.test.js",
+    "test:e2e": "node --test dist/tests/e2e-mcp.test.js"
+  },
+  "dependencies": {
+    "@microsoft/copilot-sdk": "^2.0.16",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}
