@@ -69,6 +69,7 @@ describe("AGY-Copilot Bridge real E2E via MCP stdio", () => {
           "cancel_task",
           "cleanup_workspace",
           "copilot_health",
+          "delegate_parallel_task",
           "delegate_task",
           "get_task_diff",
           "get_task_result",

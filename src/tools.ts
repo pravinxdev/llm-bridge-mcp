@@ -94,6 +94,79 @@ export function registerBridgeTools(
     async ({ agentId, messageId }) => jsonResult(acknowledgeAgentMessage(agentId, messageId))
   );
 
+  server.registerTool(
+    "delegate_parallel_task",
+    {
+      description: "Dispatch one assignment to Copilot and/or the autonomous Codex worker in parallel. Copilot uses an isolated workspace; Codex uses its configured workspace-write sandbox. Both return results to the requesting agent.",
+      inputSchema: z.object({
+        projectPath: z.string().min(1).describe("Absolute path to the target Git repository."),
+        taskDescription: z.string().min(5).max(20000),
+        targets: z.array(z.enum(["copilot", "codex"])).min(1).default(["copilot", "codex"]),
+        priority: z.enum(["low", "normal", "high"]).default("normal"),
+        executionMode: z.enum(["read_only", "write", "write_with_tests"]).default("write_with_tests"),
+        model: z.string().optional(),
+        maxAiCredits: z.number().int().min(1).max(200).optional(),
+        timeoutSeconds: z.number().int().min(30).max(900).optional(),
+        requesterAgentId: z.string().min(1).max(64).default("antigravity"),
+      }),
+    },
+    async (args) => {
+      try {
+        const validation = validateProjectPath(args.projectPath);
+        if (!validation.valid || !validation.resolvedPath) {
+          return jsonResult({ error: validation.error ?? "Invalid projectPath" }, true);
+        }
+        const result: Record<string, unknown> = {
+          projectPath: validation.resolvedPath,
+          requesterAgentId: args.requesterAgentId,
+          dispatchedAt: new Date().toISOString(),
+        };
+        if (args.targets.includes("copilot")) {
+          const dispatched = await manager.delegateTask({
+            projectPath: validation.resolvedPath,
+            taskDescription: args.taskDescription,
+            priority: args.priority,
+            mode: args.executionMode,
+            model: args.model,
+            maxAiCredits: args.maxAiCredits,
+            timeoutSeconds: args.timeoutSeconds,
+            requesterAgentId: args.requesterAgentId,
+            waitForCompletion: false,
+          });
+          result.copilot = {
+            taskId: dispatched.task.taskId,
+            status: dispatched.task.status,
+            deduplicated: dispatched.deduplicated,
+          };
+        }
+        if (args.targets.includes("codex")) {
+          const message = sendAgentMessage({
+            fromAgentId: args.requesterAgentId,
+            toAgentId: "codex",
+            kind: "task",
+            priority: args.priority,
+            subject: "Parallel assignment from primary agent",
+            content: JSON.stringify({
+              projectPath: validation.resolvedPath,
+              taskDescription: args.taskDescription,
+              executionMode: args.executionMode,
+              priority: args.priority,
+              model: args.model,
+            }),
+            correlationId: `parallel-${Date.now()}`,
+          });
+          result.codex = { messageId: message.messageId, status: "queued" };
+        }
+        return jsonResult(result);
+      } catch (err) {
+        return jsonResult(
+          { error: redactSecrets(err instanceof Error ? err.message : String(err)) },
+          true
+        );
+      }
+    }
+  );
+
   // 1. copilot_health
   server.registerTool(
     "copilot_health",

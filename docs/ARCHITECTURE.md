@@ -43,6 +43,7 @@ Every AI client connects to the same MCP server and registers a stable `agentId`
 | `agent_send_message` | Send a task, result, question, answer, status, or broadcast message. |
 | `agent_receive_messages` | Poll an agent's unacknowledged inbox. |
 | `agent_ack_message` | Acknowledge a message after processing it. |
+| `delegate_parallel_task` | Dispatch the same assignment to Copilot and the autonomous Codex worker in one call. |
 
 Typical flow:
 
@@ -50,6 +51,8 @@ Typical flow:
 2. The primary sends a `task` message with `agent_send_message` and a clear `correlationId` when it is part of a larger workflow.
 3. The receiving AI polls `agent_receive_messages`, performs work using its own capabilities, and acknowledges the message.
 4. The worker sends a `result`, `question`, or `status` message back to the primary. The primary can answer with another message using `replyToMessageId`.
+
+For parallel work, the primary can call `delegate_parallel_task` with both targets. It returns the Copilot `taskId` and Codex message ID; the primary then reviews Copilot with `get_task_result`/`get_task_diff` and receives Codex's result through `agent_receive_messages`.
 
 For the built-in Copilot adapter, `delegate_task` accepts an optional `requesterAgentId`. When supplied, Copilot publishes a structured `result` message to that registered agent after the task finishes, while the existing `get_task_result` API remains available for full details.
 
