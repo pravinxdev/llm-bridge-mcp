@@ -141,6 +141,28 @@ Restart Antigravity CLI/IDE after updating `mcp_config.json` so it connects to t
 
 ## Commands
 
+### Simple installation and maintenance
+
+From PowerShell, the recommended personal-machine setup is:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+irm https://raw.githubusercontent.com/pravinxdev/llm-bridge-mcp/feature-multi-agent-communication/install.ps1 -OutFile $env:TEMP\install-multi-agent-bridge.ps1
+& $env:TEMP\install-multi-agent-bridge.ps1
+```
+
+The installer checks Git and Node.js, clones the feature branch when needed, installs dependencies, builds the MCP server, detects the Copilot CLI, and configures selected clients. It supports `-Clients antigravity,codex,claude` or a subset such as `-Clients antigravity,codex`.
+
+```powershell
+.\install.ps1 -Clients antigravity,codex,claude
+.\update.ps1
+.\diagnose.ps1
+.\uninstall.ps1                 # remove client configuration, keep files
+.\uninstall.ps1 -RemoveFiles   # explicitly remove the installation and runtime data
+```
+
+The installer creates `claude-mcp.json` for Claude Code and prints the command needed to start Claude with it. Client configuration backups created by the uninstaller are stored in the Windows temporary directory.
+
 ```powershell
 # Build TypeScript
 npm --prefix D:\ai-connectors run build

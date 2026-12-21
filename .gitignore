@@ -10,3 +10,4 @@ messages/
 .env
 .env.*
 !.env.example
+claude-mcp.json
