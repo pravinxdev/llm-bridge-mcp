@@ -4,6 +4,13 @@ import { validateProjectPath, redactSecrets } from "./security.js";
 import { loadTask, saveTask, saveTaskResult, summarizeUsageHistory } from "./store.js";
 import { cleanupIsolatedWorkspace, getWorkspaceDiff } from "./git-workspace.js";
 import type { CopilotBridgeManager } from "./copilot-runner.js";
+import {
+  acknowledgeAgentMessage,
+  listAgents,
+  receiveAgentMessages,
+  registerAgent,
+  sendAgentMessage,
+} from "./agent-bus.js";
 
 function jsonResult(data: unknown, isError = false) {
   return {
@@ -21,6 +28,72 @@ export function registerBridgeTools(
   server: McpServer,
   manager: CopilotBridgeManager
 ): void {
+  server.registerTool(
+    "agent_register",
+    {
+      description: "Register an AI client on the shared bridge so it can exchange tasks, results, questions, and status messages with other AI clients.",
+      inputSchema: z.object({
+        agentId: z.string().min(1).max(64),
+        displayName: z.string().min(1).max(120),
+        provider: z.string().min(1).max(80).describe("AI provider or client name, for example antigravity, copilot, codex, or claude."),
+        role: z.enum(["primary", "subordinate", "peer"]),
+        capabilities: z.array(z.string().min(1).max(100)).max(50).optional(),
+      }),
+    },
+    async (args) => jsonResult(registerAgent(args))
+  );
+
+  server.registerTool(
+    "agent_list",
+    {
+      description: "List AI clients registered with the bridge and their roles, capabilities, and last-seen times.",
+      inputSchema: z.object({}),
+    },
+    async () => jsonResult({ agents: listAgents() })
+  );
+
+  server.registerTool(
+    "agent_send_message",
+    {
+      description: "Send a provider-neutral message to another registered AI. Use kind=task for assignments and result/question/answer/status for two-way collaboration. Use toAgentId='*' for broadcast.",
+      inputSchema: z.object({
+        fromAgentId: z.string().min(1).max(64),
+        toAgentId: z.string().min(1).max(64),
+        kind: z.enum(["task", "result", "question", "answer", "status", "broadcast"]),
+        priority: z.enum(["low", "normal", "high"]).default("normal"),
+        subject: z.string().min(1).max(240),
+        content: z.string().min(1).max(50000),
+        correlationId: z.string().max(200).optional(),
+        replyToMessageId: z.string().max(200).optional(),
+      }),
+    },
+    async (args) => jsonResult(sendAgentMessage(args))
+  );
+
+  server.registerTool(
+    "agent_receive_messages",
+    {
+      description: "Poll an AI client's inbox for unacknowledged messages. Messages stay available until explicitly acknowledged.",
+      inputSchema: z.object({
+        agentId: z.string().min(1).max(64),
+        limit: z.number().int().min(1).max(100).optional(),
+      }),
+    },
+    async ({ agentId, limit }) => jsonResult({ agentId, messages: receiveAgentMessages(agentId, limit) })
+  );
+
+  server.registerTool(
+    "agent_ack_message",
+    {
+      description: "Acknowledge a message after the receiving AI has processed it.",
+      inputSchema: z.object({
+        agentId: z.string().min(1).max(64),
+        messageId: z.string().min(1).max(200),
+      }),
+    },
+    async ({ agentId, messageId }) => jsonResult(acknowledgeAgentMessage(agentId, messageId))
+  );
+
   // 1. copilot_health
   server.registerTool(
     "copilot_health",
@@ -106,6 +179,11 @@ export function registerBridgeTools(
           .boolean()
           .optional()
           .describe("If true, wait until the delegated task finishes before returning."),
+        requesterAgentId: z
+          .string()
+          .max(64)
+          .optional()
+          .describe("Registered agent that should receive Copilot's result as an agent message when the task finishes."),
       }),
     },
     async (args) => {
@@ -126,6 +204,7 @@ export function registerBridgeTools(
           allowDuplicate: args.allowDuplicate,
           approvedDangerousCommands: args.approvedDangerousCommands,
           waitForCompletion: args.waitForCompletion,
+          requesterAgentId: args.requesterAgentId,
         });
 
         return jsonResult({

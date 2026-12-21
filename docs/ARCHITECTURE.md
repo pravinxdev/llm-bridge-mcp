@@ -1,15 +1,16 @@
-# AGY-Copilot Bridge v1.0 — Architecture & Setup Guide
+# Multi-Agent Bridge — Architecture & Setup Guide
 
-Local Model Context Protocol (MCP) server enabling **Antigravity (AGY)** to autonomously orchestrate **GitHub Copilot CLI** as a secondary coding agent across Git repositories on Windows 11.
+Local Model Context Protocol (MCP) server enabling **Antigravity, GitHub Copilot, Codex, Claude, and other MCP-capable AI clients** to communicate and coordinate work across Git repositories on Windows 11. GitHub Copilot remains the first execution adapter; the communication layer is provider-neutral.
 
 ## Architecture Overview
 
 ```text
-Antigravity (AGY) [Primary Orchestrator]
+Antigravity / Codex / Claude / Copilot [Any registered AI client]
         │  MCP over stdio (JSON-RPC; stderr-only diagnostics)
         ▼
-AGY-Copilot Bridge (D:\ai-connectors\dist\src\server.js)
+Multi-Agent Bridge (D:\ai-connectors\dist\src\server.js)
   ├── config.ts          Bridge config & real Copilot CLI binary resolution
+  ├── agent-bus.ts       Provider-neutral agent registry and durable message bus
   ├── security.ts        Secret redaction, path validation, shell classifier
   ├── logger.ts          Stderr-only + redacted file logging
   ├── store.ts           Atomic task/result/usage/audit persistence & dedup
@@ -30,6 +31,29 @@ On Windows machines with VS Code installed, `where.exe copilot` may return VS Co
 5. `PATH` entries (verifying each candidate responds to `--version`)
 
 ## MCP Tools
+
+### Agent communication
+
+Every AI client connects to the same MCP server and registers a stable `agentId`. The bridge does not impersonate or invoke another AI client; it provides durable addressed messages that clients read by polling. This works with clients that support MCP tools, including future Claude integrations.
+
+| Tool | Purpose |
+| :--- | :--- |
+| `agent_register` | Register an AI provider as `primary`, `subordinate`, or `peer`, with capabilities. |
+| `agent_list` | List registered agents and their last-seen status. |
+| `agent_send_message` | Send a task, result, question, answer, status, or broadcast message. |
+| `agent_receive_messages` | Poll an agent's unacknowledged inbox. |
+| `agent_ack_message` | Acknowledge a message after processing it. |
+
+Typical flow:
+
+1. Each client calls `agent_register` once per bridge installation, for example `antigravity` as `primary`, and `copilot`, `codex`, or `claude` as `subordinate` or `peer`.
+2. The primary sends a `task` message with `agent_send_message` and a clear `correlationId` when it is part of a larger workflow.
+3. The receiving AI polls `agent_receive_messages`, performs work using its own capabilities, and acknowledges the message.
+4. The worker sends a `result`, `question`, or `status` message back to the primary. The primary can answer with another message using `replyToMessageId`.
+
+For the built-in Copilot adapter, `delegate_task` accepts an optional `requesterAgentId`. When supplied, Copilot publishes a structured `result` message to that registered agent after the task finishes, while the existing `get_task_result` API remains available for full details.
+
+Messages and agent registrations are stored as atomic JSON files under the bridge root's ignored `messages/` and `agents/` directories. They remain available until acknowledged, so a client restart does not silently lose work.
 
 | Tool | Purpose |
 | :--- | :--- |

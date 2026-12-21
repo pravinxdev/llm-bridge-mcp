@@ -9,6 +9,8 @@ export interface BridgeConfig {
   resultsDir: string;
   logsDir: string;
   workspacesDir: string;
+  agentsDir: string;
+  messagesDir: string;
   copilotCliPath: string;
   defaultModel: string;
   defaultMaxAiCredits: number;
@@ -172,8 +174,10 @@ export function loadBridgeConfig(forceReload = false): BridgeConfig {
   const resultsDir = path.join(bridgeRoot, "results");
   const logsDir = path.join(bridgeRoot, "logs");
   const workspacesDir = path.join(bridgeRoot, "workspaces");
+  const agentsDir = path.join(bridgeRoot, "agents");
+  const messagesDir = path.join(bridgeRoot, "messages");
 
-  for (const dir of [tasksDir, resultsDir, logsDir, workspacesDir]) {
+  for (const dir of [tasksDir, resultsDir, logsDir, workspacesDir, agentsDir, messagesDir]) {
     fs.mkdirSync(dir, { recursive: true });
   }
 
@@ -183,6 +187,8 @@ export function loadBridgeConfig(forceReload = false): BridgeConfig {
     resultsDir,
     logsDir,
     workspacesDir,
+    agentsDir,
+    messagesDir,
     copilotCliPath: resolvedCli.path,
     defaultModel: (process.env.COPILOT_DEFAULT_MODEL ?? raw.defaultModel ?? "").trim(),
     defaultMaxAiCredits: Math.max(1, raw.defaultMaxAiCredits ?? 30),

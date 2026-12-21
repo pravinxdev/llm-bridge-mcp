@@ -4,6 +4,8 @@ workspaces/
 tasks/
 results/
 logs/
+agents/
+messages/
 *.log
 .env
 .env.*

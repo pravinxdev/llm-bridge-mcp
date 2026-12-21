@@ -30,6 +30,7 @@ import {
   type TaskRecord,
 } from "./store.js";
 import { createIsolatedWorkspace, detectGitRepository, getWorkspaceDiff } from "./git-workspace.js";
+import { registerAgent, sendAgentMessage } from "./agent-bus.js";
 
 const NANO_AIU_PER_CREDIT = 1_000_000_000;
 
@@ -148,6 +149,18 @@ export class CopilotBridgeManager {
   private clientStartPromise: Promise<CopilotClient> | null = null;
   private activeExecutions = new Map<string, ActiveExecution>();
   private shuttingDown = false;
+
+  constructor() {
+    // The built-in Copilot adapter participates in the same registry as external
+    // MCP clients. It can publish task results to the requesting agent.
+    registerAgent({
+      agentId: "copilot",
+      displayName: "GitHub Copilot",
+      provider: "copilot",
+      role: "subordinate",
+      capabilities: ["coding", "testing", "review"],
+    });
+  }
 
   private async getClient(): Promise<CopilotClient> {
     if (this.shuttingDown) {
@@ -603,6 +616,7 @@ export class CopilotBridgeManager {
     allowDuplicate?: boolean;
     approvedDangerousCommands?: boolean;
     waitForCompletion?: boolean;
+    requesterAgentId?: string;
   }): Promise<{ task: TaskRecord; deduplicated: boolean }> {
     const config = loadBridgeConfig();
     const repo = detectGitRepository(params.projectPath);
@@ -730,6 +744,7 @@ export class CopilotBridgeManager {
       isFollowup: false,
       timeoutSeconds,
       approvedDangerous: Boolean(params.approvedDangerousCommands),
+      requesterAgentId: params.requesterAgentId,
     });
 
     if (params.waitForCompletion) {
@@ -799,7 +814,7 @@ export class CopilotBridgeManager {
   private startTurnExecution(
     task: TaskRecord,
     prompt: string,
-    opts: { isFollowup: boolean; timeoutSeconds: number; approvedDangerous: boolean }
+    opts: { isFollowup: boolean; timeoutSeconds: number; approvedDangerous: boolean; requesterAgentId?: string }
   ): ActiveExecution {
     const exec: ActiveExecution = {
       taskId: task.taskId,
@@ -889,6 +904,32 @@ export class CopilotBridgeManager {
         saveTask(task);
         saveTaskResult(task);
         appendTaskLog(task.taskId, `TASK_FINISHED status=${task.status} changedFiles=${task.changedFiles.length}`);
+        if (opts.requesterAgentId) {
+          try {
+            sendAgentMessage({
+              fromAgentId: "copilot",
+              toAgentId: opts.requesterAgentId,
+              kind: "result",
+              priority: "normal",
+              subject: `Copilot task ${task.taskId} ${task.status}`,
+              content: JSON.stringify({
+                taskId: task.taskId,
+                status: task.status,
+                finalResponse: task.finalResponse,
+                changedFiles: task.changedFiles,
+                errors: task.errors,
+                warnings: task.warnings,
+              }),
+              correlationId: task.taskId,
+            });
+          } catch (err) {
+            logger.warn("Unable to publish Copilot result to requesting agent", {
+              taskId: task.taskId,
+              requesterAgentId: opts.requesterAgentId,
+              error: redactSecrets(err instanceof Error ? err.message : String(err)),
+            });
+          }
+        }
       }
     };
 
@@ -913,7 +954,7 @@ export class CopilotBridgeManager {
   private async executeViaSdk(
     task: TaskRecord,
     prompt: string,
-    opts: { isFollowup: boolean; timeoutSeconds: number; approvedDangerous: boolean },
+    opts: { isFollowup: boolean; timeoutSeconds: number; approvedDangerous: boolean; requesterAgentId?: string },
     exec: ActiveExecution
   ): Promise<void> {
     const client = await this.getClient();
@@ -978,7 +1019,7 @@ export class CopilotBridgeManager {
   private async executeViaCliFallback(
     task: TaskRecord,
     prompt: string,
-    opts: { isFollowup: boolean; timeoutSeconds: number; approvedDangerous: boolean },
+    opts: { isFollowup: boolean; timeoutSeconds: number; approvedDangerous: boolean; requesterAgentId?: string },
     exec: ActiveExecution
   ): Promise<void> {
     const config = loadBridgeConfig();

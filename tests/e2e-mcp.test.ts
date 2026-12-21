@@ -61,6 +61,11 @@ describe("AGY-Copilot Bridge real E2E via MCP stdio", () => {
         const toolsResp = await client.listTools();
         const toolNames = toolsResp.tools.map((t) => t.name).sort();
         assert.deepEqual(toolNames, [
+          "agent_ack_message",
+          "agent_list",
+          "agent_receive_messages",
+          "agent_register",
+          "agent_send_message",
           "cancel_task",
           "cleanup_workspace",
           "copilot_health",

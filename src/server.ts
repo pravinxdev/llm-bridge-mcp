@@ -25,10 +25,10 @@ async function main(): Promise<void> {
     },
     {
       instructions: [
-        "AGY-Copilot Bridge v1.0: Use these tools to delegate independent coding tasks to GitHub Copilot inside isolated Git snapshot workspaces.",
+        "Multi-Agent Bridge: Register any MCP-capable AI client and use the agent message tools for two-way communication, task delegation, results, questions, and status updates.",
         "Routing: AGY handles architecture, complex business logic, critical security decisions, final integration, and final review. Delegate unit tests, documentation, boilerplate, independent modules, small bug fixes, refactoring, and repetitive tasks.",
         "Autonomous review loop: delegate_task -> get_task_status -> get_task_result + get_task_diff -> AGY reviews correctness/security/standards -> send_followup (max 3 attempts) -> verify tests -> report completion -> cleanup_workspace (with approved=true after review/approval).",
-        "Never auto-commit, push, merge, deploy, or bypass restricted permissions.",
+        "Never auto-commit, push, merge, deploy, or bypass restricted permissions. The message bus coordinates agents; it does not execute or impersonate other AI clients.",
       ].join("\n"),
     }
   );
