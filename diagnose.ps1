@@ -17,6 +17,10 @@ Check "Copilot CLI" (([bool](Get-Command copilot -ErrorAction SilentlyContinue))
 Check "Antigravity config" (Test-Path (Join-Path $HOME ".gemini\config\mcp_config.json")) (Join-Path $HOME ".gemini\config\mcp_config.json")
 Check "Codex config" (Test-Path (Join-Path $HOME ".codex\config.toml")) (Join-Path $HOME ".codex\config.toml")
 Check "Claude config" (Test-Path (Join-Path $InstallPath "claude-mcp.json")) (Join-Path $InstallPath "claude-mcp.json")
+$workerPidPath = Join-Path $InstallPath "codex-worker.pid"
+$workerPid = if (Test-Path $workerPidPath) { [int](Get-Content $workerPidPath -Raw) } else { 0 }
+$workerProcess = if ($workerPid) { Get-Process -Id $workerPid -ErrorAction SilentlyContinue } else { $null }
+Check "Codex worker" ([bool]$workerProcess) ($(if ($workerProcess) { "PID $workerPid" } else { "Not running" }))
 
 $agentsPath = Join-Path $InstallPath "agents"
 $messagesPath = Join-Path $InstallPath "messages"

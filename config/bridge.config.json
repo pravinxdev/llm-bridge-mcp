@@ -5,6 +5,8 @@
   "maxAllowedAiCreditsPerTask": 200,
   "maxReviewAttempts": 3,
   "defaultTaskTimeoutSeconds": 300,
+  "workerPollSeconds": 5,
+  "workerTaskTimeoutSeconds": 1800,
   "maxTaskTimeoutSeconds": 900,
   "maxFileSizeBytesForSnapshot": 10485760,
   "maxSnapshotFiles": 5000,

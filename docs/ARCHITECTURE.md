@@ -53,6 +53,8 @@ Typical flow:
 
 For the built-in Copilot adapter, `delegate_task` accepts an optional `requesterAgentId`. When supplied, Copilot publishes a structured `result` message to that registered agent after the task finishes, while the existing `get_task_result` API remains available for full details.
 
+The optional `codex-worker` process provides autonomous Codex execution. It polls tasks addressed to `codex`, starts `codex exec` with workspace-write sandboxing and Codex sub-agents enabled, sends a result or failure back to the sender, and acknowledges the task only after publishing the outcome. Start it with `start-worker.ps1` and stop it with `stop-worker.ps1`. This worker runs under the same Windows user permissions as Codex; it does not bypass Codex's sandbox.
+
 Messages and agent registrations are stored as atomic JSON files under the bridge root's ignored `messages/` and `agents/` directories. They remain available until acknowledged, so a client restart does not silently lose work.
 
 | Tool | Purpose |
@@ -157,6 +159,8 @@ The installer checks Git and Node.js, clones the feature branch when needed, ins
 .\install.ps1 -Clients antigravity,codex,claude
 .\update.ps1
 .\diagnose.ps1
+.\start-worker.ps1
+.\stop-worker.ps1
 .\uninstall.ps1                 # remove client configuration, keep files
 .\uninstall.ps1 -RemoveFiles   # explicitly remove the installation and runtime data
 ```

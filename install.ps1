@@ -4,7 +4,8 @@ param(
   [string]$RepositoryUrl = "https://github.com/pravinxdev/llm-bridge-mcp.git",
   [string]$Branch = "feature-multi-agent-communication",
   [string[]]$Clients = @("antigravity", "codex", "claude"),
-  [switch]$SkipCopilotCheck
+  [switch]$SkipCopilotCheck,
+  [switch]$NoStartWorker
 )
 
 $ErrorActionPreference = "Stop"
@@ -122,6 +123,11 @@ if ($Clients -contains "claude") {
 Write-Step "Creating local runtime directories"
 foreach ($directory in @("agents", "messages", "tasks", "results", "logs", "workspaces")) {
   New-Item -ItemType Directory -Force -Path (Join-Path $InstallPath $directory) | Out-Null
+}
+
+if (-not $NoStartWorker -and $Clients -contains "codex") {
+  Write-Step "Starting autonomous Codex worker"
+  & (Join-Path $InstallPath "start-worker.ps1") -InstallPath $InstallPath
 }
 
 Write-Host "`nInstallation complete." -ForegroundColor Green

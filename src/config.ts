@@ -23,6 +23,9 @@ export interface BridgeConfig {
   duplicateWindowSeconds: number;
   allowedTestCommandPrefixes: string[];
   extraExcludedFilePatterns: string[];
+  codexCliPath: string;
+  workerPollSeconds: number;
+  workerTaskTimeoutSeconds: number;
 }
 
 interface RawConfigFile {
@@ -38,6 +41,9 @@ interface RawConfigFile {
   duplicateWindowSeconds?: number;
   allowedTestCommandPrefixes?: string[];
   extraExcludedFilePatterns?: string[];
+  codexCliPath?: string;
+  workerPollSeconds?: number;
+  workerTaskTimeoutSeconds?: number;
 }
 
 const DEFAULT_ALLOWED_TEST_PREFIXES = [
@@ -170,6 +176,7 @@ export function loadBridgeConfig(forceReload = false): BridgeConfig {
   }
 
   const resolvedCli = resolveCopilotCliPath(raw.copilotCliPath);
+  const resolvedCodexCli = resolveCodexCliPath(raw.codexCliPath);
   const tasksDir = path.join(bridgeRoot, "tasks");
   const resultsDir = path.join(bridgeRoot, "results");
   const logsDir = path.join(bridgeRoot, "logs");
@@ -206,8 +213,47 @@ export function loadBridgeConfig(forceReload = false): BridgeConfig {
     extraExcludedFilePatterns: Array.isArray(raw.extraExcludedFilePatterns)
       ? raw.extraExcludedFilePatterns
       : [],
+    codexCliPath: resolvedCodexCli,
+    workerPollSeconds: Math.max(2, Math.min(300, raw.workerPollSeconds ?? 5)),
+    workerTaskTimeoutSeconds: Math.max(60, Math.min(7200, raw.workerTaskTimeoutSeconds ?? 1800)),
   };
 
   cachedConfig = config;
   return config;
+}
+
+function resolveCodexCliPath(configuredPath?: string): string {
+  const candidates = [
+    process.env.CODEX_CLI_PATH?.trim(),
+    configuredPath?.trim(),
+    path.join(
+      process.env.LOCALAPPDATA ?? path.join(os.homedir(), "AppData", "Local"),
+      "Programs",
+      "codex",
+      "codex.exe"
+    ),
+  ].filter((value): value is string => Boolean(value));
+  try {
+    const whereCmd = process.platform === "win32" ? "where.exe" : "which";
+    const result = spawnSync(whereCmd, ["codex"], {
+      encoding: "utf8",
+      timeout: 5000,
+      windowsHide: true,
+    });
+    if (result.status === 0 && result.stdout) {
+      candidates.push(...result.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean));
+    }
+  } catch {
+    // Keep configured/default candidates when PATH lookup fails.
+  }
+  const seen = new Set<string>();
+  for (const candidate of candidates) {
+    const normalized = path.normalize(candidate);
+    if (process.platform === "win32" && !path.extname(normalized)) continue;
+    const key = process.platform === "win32" ? normalized.toLowerCase() : normalized;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (fs.existsSync(normalized)) return normalized;
+  }
+  return process.platform === "win32" ? "codex.cmd" : "codex";
 }
