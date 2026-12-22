@@ -162,6 +162,21 @@ export function receiveAgentMessages(agentId: string, limit = 50): AgentMessage[
   return messages;
 }
 
+export function listAgentMessages(limit = 200): AgentMessage[] {
+  const dir = loadBridgeConfig().messagesDir;
+  return fs.readdirSync(dir)
+    .filter((name) => name.endsWith(".json"))
+    .map((name) => readJson<AgentMessage>(path.join(dir, name)))
+    .filter((message): message is AgentMessage => Boolean(message?.messageId))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, Math.max(1, Math.min(500, limit)))
+    .map((message) => ({
+      ...message,
+      subject: redactSecrets(message.subject),
+      content: redactSecrets(message.content).slice(0, 5000),
+    }));
+}
+
 export function acknowledgeAgentMessage(agentId: string, messageId: string): AgentMessage {
   touchAgent(agentId);
   const filePath = messagePath(messageId);

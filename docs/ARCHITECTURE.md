@@ -164,6 +164,7 @@ The installer checks Git and Node.js, clones the feature branch when needed, ins
 .\diagnose.ps1
 .\start-worker.ps1
 .\stop-worker.ps1
+.\start-dashboard.ps1
 .\uninstall.ps1                 # remove client configuration, keep files
 .\uninstall.ps1 -RemoveFiles   # explicitly remove the installation and runtime data
 ```
@@ -180,3 +181,14 @@ npm --prefix D:\ai-connectors run test:unit
 # End-to-end tests (MCP stdio + real Copilot CLI)
 npm --prefix D:\ai-connectors run test:e2e
 ```
+
+### Local monitoring dashboard
+
+Build and start the local dashboard:
+
+```powershell
+npm run build
+.\start-dashboard.ps1
+```
+
+Open `http://127.0.0.1:4242`. It shows registered agents, worker state, task progress, result summaries, errors, changed-file counts, and the agent message timeline. The dashboard is bound to localhost and reads the bridge's local JSON state; it does not expose private chain-of-thought.

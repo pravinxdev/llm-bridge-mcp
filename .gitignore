@@ -12,3 +12,4 @@ messages/
 !.env.example
 claude-mcp.json
 codex-worker.pid
+dashboard.pid

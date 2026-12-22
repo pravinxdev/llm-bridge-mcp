@@ -14,6 +14,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/src/server.js",
+    "dashboard": "node dist/src/dashboard-server.js",
     "test:unit": "node --test dist/tests/security.test.js dist/tests/git-workspace.test.js dist/tests/agent-bus.test.js",
     "test:e2e": "node --test dist/tests/e2e-mcp.test.js"
   },

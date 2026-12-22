@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Multi-Agent Bridge · Control Room</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark">✦</div><div><p class="eyebrow">LOCAL CONTROL ROOM</p><h1>Multi-Agent Bridge</h1></div></div>
+    <div class="top-actions"><span class="local-pill">LOCAL ONLY</span><span class="connection"><span id="connectionDot" class="dot"></span><span id="connectionText">Connecting…</span></span></div>
+  </header>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <nav class="nav" aria-label="Dashboard sections">
+        <button class="nav-item active" data-view="overview"><span>⌂</span>Overview</button>
+        <button class="nav-item" data-view="agents"><span>◉</span>Agents <b id="navAgentCount">0</b></button>
+        <button class="nav-item" data-view="tasks"><span>◇</span>Task assignments <b id="navTaskCount">0</b></button>
+        <button class="nav-item" data-view="messages"><span>↔</span>Communications <b id="navMessageCount">0</b></button>
+        <button class="nav-item" data-view="activity"><span>◷</span>Activity timeline</button>
+      </nav>
+      <div class="sidebar-footer"><div class="worker-mini"><span id="workerDot" class="dot"></span><div><strong>Codex worker</strong><small id="workerText">Checking…</small></div></div><div class="sidebar-note">Monitor summaries and outputs. Private chain-of-thought is never displayed.</div></div>
+    </aside>
+    <main class="content">
+      <section id="view-overview" class="view active"></section>
+      <section id="view-agents" class="view"></section>
+      <section id="view-tasks" class="view"></section>
+      <section id="view-messages" class="view"></section>
+      <section id="view-activity" class="view"></section>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
